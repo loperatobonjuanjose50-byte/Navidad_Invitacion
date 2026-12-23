@@ -242,6 +242,7 @@
             <p id="error" class="mt-2 text-center text-sm font-semibold text-cranberry-700" role="alert" hidden>Escribe tu nombre para responder.</p>
             <button class="mt-4 min-h-12 w-full rounded-xl bg-cranberry-700 px-5 py-3 font-bold text-white shadow-lg shadow-cranberry-800/20 transition hover:-translate-y-0.5 hover:bg-cranberry-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cranberry-700 active:translate-y-0" id="reservar">Reservar asistencia <span aria-hidden="true">♡</span></button>
             <button class="mt-3 min-h-12 w-full rounded-xl border border-pine-800/20 bg-white px-5 py-3 font-semibold text-pine-800 transition hover:border-pine-800/50 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine-700" id="rechazar">No podré asistir</button>
+            <p id="estadoEnvio" class="mt-3 text-center text-sm font-semibold text-cranberry-700" role="status" aria-live="polite" hidden></p>
           </div>
           <div role="status" aria-live="polite">
             <div id="gracias" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center" hidden>
@@ -373,17 +374,78 @@
       $('rechazo').hidden = id !== 'rechazo';
       if (id !== 'form' && window.gsap && !calma()) gsap.from('#' + id, { y: 12, opacity: 0, duration: .45, ease: 'power2.out' });
     }
-    function reservar() {
+    async function enviarNotificacion(nombreInvitado, respuesta) {
+      const datos = new URLSearchParams({
+        nombre: nombreInvitado,
+        respuesta,
+        fecha: new Date().toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' }),
+        invitacion: 'Entrega de regalos - Ana María',
+        _subject: respuesta === 'Sí podrá asistir'
+          ? `Nueva reserva: ${nombreInvitado}`
+          : `Respuesta de invitación: ${nombreInvitado}`,
+        _template: 'table',
+        _captcha: 'false'
+      });
+
+      const respuestaHttp = await fetch('https://formsubmit.co/ajax/loperatobonjuanjose50@gmail.com', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: datos
+      });
+
+      let resultado;
+      try {
+        resultado = await respuestaHttp.json();
+      } catch (error) {
+        throw new Error('El servicio de correo devolvió una respuesta inválida.');
+      }
+
+      if (!respuestaHttp.ok || resultado.success === false) {
+        throw new Error(typeof resultado.message === 'string'
+          ? resultado.message
+          : 'No se pudo enviar la notificación por correo.');
+      }
+    }
+    async function reservar() {
       const valor = nombre();
       if (!valor) return;
+      $('reservar').disabled = true;
+      $('rechazar').disabled = true;
+      $('estadoEnvio').hidden = false;
+      $('estadoEnvio').textContent = 'Enviando tu confirmación...';
+      try {
+        await enviarNotificacion(valor, 'Sí podrá asistir');
+      } catch (error) {
+        $('reservar').disabled = false;
+        $('rechazar').disabled = false;
+        $('estadoEnvio').textContent = `No se pudo enviar la confirmación: ${error.message}`;
+        console.error('No se pudo enviar la notificación por correo.', error);
+        return;
+      }
       cancion();
       confeti();
       $('mensaje').textContent = `¡Gracias por asistir, ${valor}!`;
       mostrar('gracias');
     }
-    $('rechazar').onclick = () => {
+    $('rechazar').onclick = async () => {
       const valor = nombre();
       if (!valor) return;
+      $('reservar').disabled = true;
+      $('rechazar').disabled = true;
+      $('estadoEnvio').hidden = false;
+      $('estadoEnvio').textContent = 'Enviando tu respuesta...';
+      try {
+        await enviarNotificacion(valor, 'No podrá asistir');
+      } catch (error) {
+        $('reservar').disabled = false;
+        $('rechazar').disabled = false;
+        $('estadoEnvio').textContent = `No se pudo enviar la respuesta: ${error.message}`;
+        console.error('No se pudo enviar la notificación por correo.', error);
+        return;
+      }
       parar();
       $('mensajeNo').textContent = `Gracias por responder, ${valor}`;
       mostrar('rechazo');
