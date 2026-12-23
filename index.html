@@ -286,15 +286,15 @@
       const boton = $('regalo');
       if (boton.getAttribute('aria-expanded') === 'true') return;
       boton.setAttribute('aria-expanded', 'true');
-      const fin = () => {
+      const mostrarSorpresa = () => {
         $('pista').textContent = '¡Regalo abierto!';
         $('sorpresa').hidden = false;
         if (window.gsap && !calma()) gsap.from('#sorpresa', { y: -24, scale: .94, opacity: 0, duration: .65, ease: 'back.out(1.6)' });
       };
+      mostrarSorpresa();
       if (!window.gsap || calma()) {
         $('tapa').style.display = 'none';
         $('rayos').style.opacity = '1';
-        fin();
         return;
       }
       for (let i = 0; i < 14; i++) {
@@ -305,7 +305,7 @@
         bolita.setAttribute('fill', colores[i % colores.length]);
         $('sorpresas').append(bolita);
       }
-      const animacion = gsap.timeline({ onComplete: fin });
+      const animacion = gsap.timeline();
       animacion.to('#cajaEntera', { keyframes: { rotation: [0, -5, 5, -6, 6, 0] }, svgOrigin: '100 160', duration: .7 })
         .to('#cajaEntera', { scaleY: .9, scaleX: 1.06, svgOrigin: '100 160', duration: .16 })
         .to('#cajaEntera', { scaleY: 1, scaleX: 1, duration: .3, ease: 'elastic.out(1,.4)' })
