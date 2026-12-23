@@ -70,6 +70,8 @@
     .light-bulb:nth-child(even) { animation-delay: .9s; }
     .gift-lid { transform-box: fill-box; transform-origin: center; }
     #regalo[aria-expanded="true"] .gift-hint { color: #1d6b50; }
+    #regalo[aria-expanded="false"] + #sorpresa { display: none; }
+    #regalo[aria-expanded="true"] + #sorpresa { display: block; }
     #regalo:hover .gift-box { filter: drop-shadow(0 8px 8px rgba(168,47,59,.18)); }
     #elfos { display: none; }
     #elfos.cantando { display: flex; }
@@ -222,7 +224,7 @@
             </svg>
             <span id="pista" class="gift-hint mt-1 inline-block text-sm font-bold text-cranberry-700 transition-colors">Toca para abrir tu regalo <span aria-hidden="true">✦</span></span>
           </button>
-          <p id="sorpresa" class="confetti-piece mt-3 rounded-2xl border border-gold-300/60 bg-white px-4 py-4 text-center font-display text-lg font-semibold leading-7 text-cranberry-700 shadow-sm" aria-live="polite" hidden>El mejor regalo es compartir contigo. <span aria-hidden="true">🎁</span></p>
+          <p id="sorpresa" class="confetti-piece mt-3 rounded-2xl border border-gold-300/60 bg-white px-4 py-4 text-center font-display text-lg font-semibold leading-7 text-cranberry-700 shadow-sm" aria-live="polite">El mejor regalo es compartir contigo. <span aria-hidden="true">🎁</span></p>
         </section>
 
         <section class="border-t border-slate-200 pt-5" aria-label="Confirma tu asistencia">
