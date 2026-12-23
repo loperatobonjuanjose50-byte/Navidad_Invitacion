@@ -290,7 +290,14 @@
       boton.setAttribute('aria-expanded', 'true');
       const mostrarSorpresa = () => {
         $('pista').textContent = '¡Regalo abierto!';
-        $('sorpresa').hidden = false;
+        const sorpresa = $('sorpresa');
+        sorpresa.hidden = false;
+        if (matchMedia('(max-width: 640px)').matches) {
+          requestAnimationFrame(() => sorpresa.scrollIntoView({
+            behavior: calma() ? 'auto' : 'smooth',
+            block: 'nearest'
+          }));
+        }
         if (window.gsap && !calma()) gsap.from('#sorpresa', { y: -24, scale: .94, opacity: 0, duration: .65, ease: 'back.out(1.6)' });
       };
       mostrarSorpresa();
