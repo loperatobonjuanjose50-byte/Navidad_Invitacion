@@ -375,7 +375,7 @@
       if (id !== 'form' && window.gsap && !calma()) gsap.from('#' + id, { y: 12, opacity: 0, duration: .45, ease: 'power2.out' });
     }
     async function enviarNotificacion(nombreInvitado, respuesta) {
-      const datos = new URLSearchParams({
+      const datos = {
         nombre: nombreInvitado,
         respuesta,
         fecha: new Date().toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' }),
@@ -385,15 +385,15 @@
           : `Respuesta de invitación: ${nombreInvitado}`,
         _template: 'table',
         _captcha: 'false'
-      });
+      };
 
       const respuestaHttp = await fetch('https://formsubmit.co/ajax/loperatobonjuanjose50@gmail.com', {
         method: 'POST',
         headers: {
           'Accept': 'application/json',
-          'Content-Type': 'application/x-www-form-urlencoded'
+          'Content-Type': 'application/json'
         },
-        body: datos
+        body: JSON.stringify(datos)
       });
 
       let resultado;
@@ -403,7 +403,7 @@
         throw new Error('El servicio de correo devolvió una respuesta inválida.');
       }
 
-      if (!respuestaHttp.ok || resultado.success === false) {
+      if (!respuestaHttp.ok || (resultado.success !== true && resultado.success !== 'true')) {
         throw new Error(typeof resultado.message === 'string'
           ? resultado.message
           : 'No se pudo enviar la notificación por correo.');
