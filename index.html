@@ -68,7 +68,11 @@
     .ornament-glow:nth-child(even) { animation-delay: 1.1s; }
     .light-bulb { animation: ornament-glow 1.8s ease-in-out infinite alternate; }
     .light-bulb:nth-child(even) { animation-delay: .9s; }
-    .gift-lid { transform-box: fill-box; transform-origin: center; }
+    .gift-lid { transform-box: fill-box; transform-origin: center; transition: transform .65s cubic-bezier(.2,.8,.2,1); }
+    #regalo[aria-expanded="true"] .gift-lid { transform: translate(26px,-48px) rotate(24deg); }
+    #rayos { transform-box: fill-box; transform-origin: center; transform: scale(.65); transition: opacity .25s ease .15s, transform .35s ease .15s; }
+    #regalo[aria-expanded="true"] #rayos { opacity: 1; transform: scale(1); }
+    #regalo[aria-expanded="true"] .gift-box { animation: gift-pop .4s ease-out; }
     #regalo[aria-expanded="true"] .gift-hint { color: #1d6b50; }
     #regalo[aria-expanded="false"] + #sorpresa { display: none; }
     #regalo[aria-expanded="true"] + #sorpresa { display: block; }
@@ -91,6 +95,11 @@
     @keyframes tree-sway { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
     @keyframes star-glow { 50% { filter: drop-shadow(0 0 8px #f4d582); transform: scale(1.12); } }
     @keyframes ornament-glow { to { opacity: .58; } }
+    @keyframes gift-pop {
+      0% { transform: scale(.94); }
+      65% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
     @keyframes elf-dance {
       0%, 100% { transform: translateY(0) scaleY(.92) rotate(-3deg); }
       15% { transform: translateY(3px) scaleY(.82) rotate(0); }
@@ -209,7 +218,6 @@
           <button id="regalo" class="group mx-auto block w-full rounded-2xl p-2 text-pine-800 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cranberry-700" aria-expanded="false" aria-controls="sorpresa">
             <svg class="mx-auto block w-full max-w-[230px] overflow-visible" viewBox="0 0 200 170" aria-hidden="true">
               <g id="rayos" opacity="0" stroke="#e8bf5d" stroke-width="6" stroke-linecap="round"><path d="M100 62V22M70 68 46 38M130 68l24-30M56 84 22 72M144 84l34-12"/></g>
-              <g id="sorpresas"></g>
               <g id="cajaEntera" class="gift-box">
                 <ellipse cx="100" cy="162" rx="62" ry="6" fill="#0002"/>
                 <rect x="52" y="90" width="96" height="70" rx="8" fill="#c7464c"/>
@@ -225,6 +233,7 @@
             <span id="pista" class="gift-hint mt-1 inline-block text-sm font-bold text-cranberry-700 transition-colors">Toca para abrir tu regalo <span aria-hidden="true">✦</span></span>
           </button>
           <p id="sorpresa" class="confetti-piece mt-3 rounded-2xl border border-gold-300/60 bg-white px-4 py-4 text-center font-display text-lg font-semibold leading-7 text-cranberry-700 shadow-sm" aria-live="polite">El mejor regalo es compartir contigo.</p>
+          <h1 class="sr-only">¡El mejor regalo es compartir  contigo!</h1>
         </section>
 
         <section class="border-t border-slate-200 pt-5" aria-label="Confirma tu asistencia">
@@ -288,43 +297,14 @@
       const boton = $('regalo');
       if (boton.getAttribute('aria-expanded') === 'true') return;
       boton.setAttribute('aria-expanded', 'true');
-      const mostrarSorpresa = () => {
-        $('pista').textContent = '¡Regalo abierto!';
-        const sorpresa = $('sorpresa');
-        sorpresa.hidden = false;
-        if (matchMedia('(max-width: 640px)').matches) {
-          requestAnimationFrame(() => sorpresa.scrollIntoView({
-            behavior: calma() ? 'auto' : 'smooth',
-            block: 'nearest'
-          }));
-        }
-        if (window.gsap && !calma()) gsap.from('#sorpresa', { y: -24, scale: .94, opacity: 0, duration: .65, ease: 'back.out(1.6)' });
-      };
-      mostrarSorpresa();
-      if (!window.gsap || calma()) {
-        $('tapa').style.display = 'none';
-        $('rayos').style.opacity = '1';
-        return;
+      $('pista').textContent = '¡Regalo abierto!';
+      $('sorpresa').hidden = false;
+      if (matchMedia('(max-width: 640px)').matches) {
+        requestAnimationFrame(() => $('sorpresa').scrollIntoView({
+          behavior: calma() ? 'auto' : 'smooth',
+          block: 'nearest'
+        }));
       }
-      for (let i = 0; i < 14; i++) {
-        const bolita = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        bolita.setAttribute('cx', 100);
-        bolita.setAttribute('cy', 95);
-        bolita.setAttribute('r', 4 + i % 3 * 2);
-        bolita.setAttribute('fill', colores[i % colores.length]);
-        $('sorpresas').append(bolita);
-      }
-      const animacion = gsap.timeline();
-      animacion.to('#cajaEntera', { keyframes: { rotation: [0, -5, 5, -6, 6, 0] }, svgOrigin: '100 160', duration: .7 })
-        .to('#cajaEntera', { scaleY: .9, scaleX: 1.06, svgOrigin: '100 160', duration: .16 })
-        .to('#cajaEntera', { scaleY: 1, scaleX: 1, duration: .3, ease: 'elastic.out(1,.4)' })
-        .to('#tapa', { y: -58, x: 30, rotation: 25, transformOrigin: '50% 50%', duration: .55, ease: 'back.out(1.6)' }, '<')
-        .add(() => {
-          const caja = boton.getBoundingClientRect();
-          lanzar({ particleCount: 65, spread: 85, startVelocity: 28, origin: { x: (caja.left + caja.width / 2) / innerWidth, y: (caja.top + caja.height / 2) / innerHeight } });
-        }, '<')
-        .fromTo('#rayos', { opacity: 0, scale: .5 }, { opacity: 1, scale: 1, svgOrigin: '100 90', duration: .4 }, '<')
-        .to('#sorpresas circle', { x: i => Math.cos(Math.PI * (1 + i / 13)) * (52 + i % 4 * 11), y: i => Math.sin(Math.PI * (1 + i / 13)) * (48 + i % 3 * 12), duration: .8, ease: 'power3.out', stagger: .02 }, '<');
     }
 
     const E = 659.25, G = 783.99, C = 523.25, D = 587.33, F = 698.46;
