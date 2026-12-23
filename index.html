@@ -374,77 +374,56 @@
       $('rechazo').hidden = id !== 'rechazo';
       if (id !== 'form' && window.gsap && !calma()) gsap.from('#' + id, { y: 12, opacity: 0, duration: .45, ease: 'power2.out' });
     }
-    function enviarNotificacion(nombreInvitado, respuesta) {
-      return new Promise((resolve, reject) => {
-        const nombreMarco = `formsubmit-${Date.now()}`;
-        const marco = document.createElement('iframe');
-        marco.name = nombreMarco;
-        marco.title = 'Envío de notificación';
-        marco.hidden = true;
-        marco.setAttribute('aria-hidden', 'true');
+    async function enviarNotificacion(nombreInvitado, respuesta) {
+      const datos = new FormData();
+      datos.append('nombre', nombreInvitado);
+      datos.append('respuesta', respuesta);
+      datos.append('fecha', new Date().toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' }));
+      datos.append('invitacion', 'Entrega de regalos - Ana María');
+      datos.append('_subject', respuesta === 'Sí podrá asistir'
+        ? `Nueva reserva: ${nombreInvitado}`
+        : `Respuesta de invitación: ${nombreInvitado}`);
 
-        const formulario = document.createElement('form');
-        formulario.method = 'POST';
-        formulario.action = 'https://formsubmit.co/loperatobonjuanjose50@gmail.com';
-        formulario.target = nombreMarco;
-        formulario.hidden = true;
-
-        const datos = {
-          nombre: nombreInvitado,
-          respuesta,
-          fecha: new Date().toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' }),
-          invitacion: 'Entrega de regalos - Ana María',
-          _subject: respuesta === 'Sí podrá asistir'
-            ? `Nueva reserva: ${nombreInvitado}`
-            : `Respuesta de invitación: ${nombreInvitado}`,
-          _template: 'table',
-          _captcha: 'false'
-        };
-        Object.entries(datos).forEach(([nombreCampo, valor]) => {
-          const campo = document.createElement('input');
-          campo.type = 'hidden';
-          campo.name = nombreCampo;
-          campo.value = valor;
-          formulario.append(campo);
+      const controlador = new AbortController();
+      const tiempoLimite = setTimeout(() => controlador.abort(), 15000);
+      let respuestaHttp;
+      try {
+        respuestaHttp = await fetch('https://formspree.io/f/xjyrpjny', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' },
+          body: datos,
+          signal: controlador.signal
         });
-
-        let finalizado = false;
-        const tiempoLimite = setTimeout(() => terminar(false), 15000);
-        function terminar(exito) {
-          if (finalizado) return;
-          finalizado = true;
-          clearTimeout(tiempoLimite);
-          marco.remove();
-          formulario.remove();
-          if (exito) resolve();
-          else reject(new Error('El servicio de correo no respondió. Revisa tu conexión e intenta de nuevo.'));
+      } catch (error) {
+        if (controlador.signal.aborted) {
+          throw new Error('Formspree tardó demasiado en responder. Intenta de nuevo.');
         }
+        throw new Error('No se pudo conectar con Formspree. Revisa tu conexión e intenta de nuevo.');
+      } finally {
+        clearTimeout(tiempoLimite);
+      }
 
-        const cargaInicial = new Promise(resolveCarga => {
-          marco.addEventListener('load', resolveCarga, { once: true });
-        });
-        document.body.append(marco);
-        document.body.append(formulario);
-
-        cargaInicial.then(() => {
-          if (finalizado) return;
-          marco.addEventListener('load', () => terminar(true), { once: true });
-          try {
-            formulario.submit();
-          } catch (error) {
-            terminar(false);
-          }
-        });
-      });
+      let resultado = {};
+      try {
+        resultado = await respuestaHttp.json();
+      } catch (error) {
+        if (respuestaHttp.ok) return;
+      }
+      if (!respuestaHttp.ok) {
+        const mensajes = resultado && Array.isArray(resultado.errors)
+          ? resultado.errors.map(error => error.message).filter(Boolean).join(' ')
+          : '';
+        throw new Error(mensajes || 'Formspree rechazó la respuesta.');
+      }
     }
     function notificarEnSegundoPlano(nombreInvitado, respuesta) {
       $('estadoEnvio').hidden = false;
       $('estadoEnvio').textContent = 'Enviando la notificación...';
       enviarNotificacion(nombreInvitado, respuesta).then(() => {
-        $('estadoEnvio').textContent = 'Solicitud enviada. Si es la primera vez, confirma el correo de FormSubmit y revisa Spam.';
+        $('estadoEnvio').textContent = 'Formspree aceptó la respuesta. Revisa tu correo y Spam si todavía debes verificar el formulario.';
       }).catch(error => {
         $('estadoEnvio').textContent = `No se pudo enviar la notificación: ${error.message}`;
-        console.error('No se pudo enviar la notificación por correo.', error);
+        console.error('No se pudo enviar la notificación por Formspree.', error);
       });
     }
     function reservar() {
