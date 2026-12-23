@@ -242,9 +242,9 @@
             <p id="error" class="mt-2 text-center text-sm font-semibold text-cranberry-700" role="alert" hidden>Escribe tu nombre para responder.</p>
             <button class="mt-4 min-h-12 w-full rounded-xl bg-cranberry-700 px-5 py-3 font-bold text-white shadow-lg shadow-cranberry-800/20 transition hover:-translate-y-0.5 hover:bg-cranberry-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cranberry-700 active:translate-y-0" id="reservar">Reservar asistencia <span aria-hidden="true">♡</span></button>
             <button class="mt-3 min-h-12 w-full rounded-xl border border-pine-800/20 bg-white px-5 py-3 font-semibold text-pine-800 transition hover:border-pine-800/50 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine-700" id="rechazar">No podré asistir</button>
-            <p id="estadoEnvio" class="mt-3 text-center text-sm font-semibold text-cranberry-700" role="status" aria-live="polite" hidden></p>
           </div>
           <div role="status" aria-live="polite">
+            <p id="estadoEnvio" class="mb-4 text-center text-sm font-semibold text-pine-800" hidden></p>
             <div id="gracias" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center" hidden>
               <h2 id="mensaje" class="font-display text-2xl font-bold text-pine-800">¡Gracias por asistir!</h2>
               <p class="mt-2 text-sm leading-6 text-emerald-950/75">Ana maria esta muy contenta de que asistas y  juanchis tambien :)</p>
@@ -374,94 +374,95 @@
       $('rechazo').hidden = id !== 'rechazo';
       if (id !== 'form' && window.gsap && !calma()) gsap.from('#' + id, { y: 12, opacity: 0, duration: .45, ease: 'power2.out' });
     }
-    async function enviarNotificacion(nombreInvitado, respuesta) {
-      const datos = new URLSearchParams({
-        nombre: nombreInvitado,
-        respuesta,
-        fecha: new Date().toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' }),
-        invitacion: 'Entrega de regalos - Ana María',
-        _subject: respuesta === 'Sí podrá asistir'
-          ? `Nueva reserva: ${nombreInvitado}`
-          : `Respuesta de invitación: ${nombreInvitado}`,
-        _template: 'table',
-        _captcha: 'false'
-      });
-      const controlador = new AbortController();
-      const tiempoLimite = setTimeout(() => controlador.abort(), 15000);
+    function enviarNotificacion(nombreInvitado, respuesta) {
+      return new Promise((resolve, reject) => {
+        const nombreMarco = `formsubmit-${Date.now()}`;
+        const marco = document.createElement('iframe');
+        marco.name = nombreMarco;
+        marco.title = 'Envío de notificación';
+        marco.hidden = true;
+        marco.setAttribute('aria-hidden', 'true');
 
-      let respuestaHttp;
-      try {
-        respuestaHttp = await fetch('https://formsubmit.co/ajax/loperatobonjuanjose50@gmail.com', {
-          method: 'POST',
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/x-www-form-urlencoded'
-          },
-          body: datos,
-          signal: controlador.signal
+        const formulario = document.createElement('form');
+        formulario.method = 'POST';
+        formulario.action = 'https://formsubmit.co/loperatobonjuanjose50@gmail.com';
+        formulario.target = nombreMarco;
+        formulario.hidden = true;
+
+        const datos = {
+          nombre: nombreInvitado,
+          respuesta,
+          fecha: new Date().toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' }),
+          invitacion: 'Entrega de regalos - Ana María',
+          _subject: respuesta === 'Sí podrá asistir'
+            ? `Nueva reserva: ${nombreInvitado}`
+            : `Respuesta de invitación: ${nombreInvitado}`,
+          _template: 'table',
+          _captcha: 'false'
+        };
+        Object.entries(datos).forEach(([nombreCampo, valor]) => {
+          const campo = document.createElement('input');
+          campo.type = 'hidden';
+          campo.name = nombreCampo;
+          campo.value = valor;
+          formulario.append(campo);
         });
-      } catch (error) {
-        if (controlador.signal.aborted) {
-          throw new Error('El servicio de correo tardó demasiado. Intenta de nuevo.');
+
+        let finalizado = false;
+        const tiempoLimite = setTimeout(() => terminar(false), 15000);
+        function terminar(exito) {
+          if (finalizado) return;
+          finalizado = true;
+          clearTimeout(tiempoLimite);
+          marco.remove();
+          formulario.remove();
+          if (exito) resolve();
+          else reject(new Error('El servicio de correo no respondió. Revisa tu conexión e intenta de nuevo.'));
         }
-        throw new Error('No se pudo conectar con el servicio de correo. Revisa tu conexión e intenta de nuevo.');
-      } finally {
-        clearTimeout(tiempoLimite);
-      }
 
-      let resultado;
-      try {
-        resultado = await respuestaHttp.json();
-      } catch (error) {
-        throw new Error('El servicio de correo devolvió una respuesta inválida.');
-      }
+        const cargaInicial = new Promise(resolveCarga => {
+          marco.addEventListener('load', resolveCarga, { once: true });
+        });
+        document.body.append(marco);
+        document.body.append(formulario);
 
-      if (!respuestaHttp.ok || (resultado.success !== true && resultado.success !== 'true')) {
-        throw new Error(typeof resultado.message === 'string'
-          ? resultado.message
-          : 'No se pudo enviar la notificación por correo.');
-      }
+        cargaInicial.then(() => {
+          if (finalizado) return;
+          marco.addEventListener('load', () => terminar(true), { once: true });
+          try {
+            formulario.submit();
+          } catch (error) {
+            terminar(false);
+          }
+        });
+      });
     }
-    async function reservar() {
+    function notificarEnSegundoPlano(nombreInvitado, respuesta) {
+      $('estadoEnvio').hidden = false;
+      $('estadoEnvio').textContent = 'Enviando la notificación...';
+      enviarNotificacion(nombreInvitado, respuesta).then(() => {
+        $('estadoEnvio').textContent = 'Solicitud enviada. Si es la primera vez, confirma el correo de FormSubmit y revisa Spam.';
+      }).catch(error => {
+        $('estadoEnvio').textContent = `No se pudo enviar la notificación: ${error.message}`;
+        console.error('No se pudo enviar la notificación por correo.', error);
+      });
+    }
+    function reservar() {
       const valor = nombre();
       if (!valor) return;
-      $('reservar').disabled = true;
-      $('rechazar').disabled = true;
-      $('estadoEnvio').hidden = false;
-      $('estadoEnvio').textContent = 'Enviando tu confirmación...';
-      try {
-        await enviarNotificacion(valor, 'Sí podrá asistir');
-      } catch (error) {
-        $('reservar').disabled = false;
-        $('rechazar').disabled = false;
-        $('estadoEnvio').textContent = `No se pudo enviar la confirmación: ${error.message}`;
-        console.error('No se pudo enviar la notificación por correo.', error);
-        return;
-      }
       cancion();
       confeti();
       $('mensaje').textContent = `¡Gracias por asistir, ${valor}!`;
       mostrar('gracias');
+      notificarEnSegundoPlano(valor, 'Sí podrá asistir');
     }
-    $('rechazar').onclick = async () => {
+    $('rechazar').onclick = () => {
       const valor = nombre();
       if (!valor) return;
-      $('reservar').disabled = true;
-      $('rechazar').disabled = true;
-      $('estadoEnvio').hidden = false;
-      $('estadoEnvio').textContent = 'Enviando tu respuesta...';
-      try {
-        await enviarNotificacion(valor, 'No podrá asistir');
-      } catch (error) {
-        $('reservar').disabled = false;
-        $('rechazar').disabled = false;
-        $('estadoEnvio').textContent = `No se pudo enviar la respuesta: ${error.message}`;
-        console.error('No se pudo enviar la notificación por correo.', error);
-        return;
-      }
       parar();
       $('mensajeNo').textContent = `Gracias por responder, ${valor}`;
       mostrar('rechazo');
+      notificarEnSegundoPlano(valor, 'No podrá asistir');
     };
     document.querySelectorAll('[data-cambiar]').forEach(boton => boton.onclick = () => { parar(); mostrar('form'); });
     $('reservar').onclick = reservar;
